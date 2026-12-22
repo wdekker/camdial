@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/willem/camdial/actions/workflows/ci.yml/badge.svg)](https://github.com/willem/camdial/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Platform: macOS](https://img.shields.io/badge/Platform-macOS%2012%2B-blue.svg)](https://apple.com/macos)
+[![Platform: macOS](https://img.shields.io/badge/Platform-macOS%2013%2B-blue.svg)](https://apple.com/macos)
 [![Swift: 5.9+](https://img.shields.io/badge/Swift-5.9%2B-orange.svg)](https://swift.org)
 
 **CamDial** is a native macOS hardware controller and CLI utility for external USB webcams and monitor-integrated cameras.
@@ -163,7 +163,7 @@ Look for the camera icon in your macOS menu bar at the top right of your screen.
 
 ## Building from Source
 
-Requirements: macOS 12+ (Apple Silicon or Intel), Xcode Command Line Tools.
+Requirements: macOS 13+ (Apple Silicon or Intel), Xcode Command Line Tools.
 
 ```bash
 # Build both CLI binary and GUI app:

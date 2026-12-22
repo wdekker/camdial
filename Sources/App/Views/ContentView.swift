@@ -10,6 +10,7 @@ import AVFoundation
 
 public struct ContentView: View {
     @ObservedObject var deviceManager = DeviceManager.shared
+    @ObservedObject var windowState: AppWindowState
     @State private var selectedTab: SettingsTab = .picture
     @State private var isPreviewVisible: Bool = false
     /// Aspect ratio reported by the running capture session (its preset can change the format).
@@ -22,7 +23,8 @@ public struct ContentView: View {
     private static let chromeHeight: CGFloat = 150
     private static let maxContentHeight: CGFloat = 440
 
-    public init(onPinToggle: (() -> Void)? = nil) {
+    public init(windowState: AppWindowState = AppWindowState(isVisible: true), onPinToggle: (() -> Void)? = nil) {
+        self.windowState = windowState
         self.onPinToggle = onPinToggle
     }
 
@@ -97,7 +99,7 @@ public struct ContentView: View {
             if isPreviewVisible {
                 Group {
                     if let avDev = deviceManager.selectedDevice?.avDevice {
-                        CameraPreviewView(captureDevice: avDev, isRunning: isPreviewVisible) { ratio in
+                        CameraPreviewView(captureDevice: avDev, isRunning: isPreviewVisible && windowState.isVisible) { ratio in
                             sessionAspectRatio = ratio
                         }
                     } else {
@@ -209,7 +211,7 @@ public struct ContentView: View {
     /// Keeps the whole window on screen: tab content gets whatever height the screen
     /// has left after the chrome and preview, up to maxContentHeight, then scrolls.
     private var contentMaxHeight: CGFloat {
-        let screenHeight = NSScreen.main?.visibleFrame.height ?? 800
+        let screenHeight = windowState.screenVisibleHeight
         let available = screenHeight - Self.chromeHeight - previewHeight - 40
         return max(160, min(Self.maxContentHeight, available))
     }

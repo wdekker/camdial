@@ -35,9 +35,41 @@ public struct CameraPreviewView: NSViewRepresentable {
 }
 
 public final class CameraPreviewNSView: NSView {
-    private var captureSession: AVCaptureSession?
+    private final class SessionToken {
+        private let lock = NSLock()
+        private var _cancelled = false
+        private var _session: AVCaptureSession?
+
+        var isCancelled: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return _cancelled
+        }
+
+        func attach(_ session: AVCaptureSession) -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            guard !_cancelled else { return false }
+            _session = session
+            return true
+        }
+
+        func cancelAndTakeSession() -> AVCaptureSession? {
+            lock.lock()
+            defer { lock.unlock() }
+            _cancelled = true
+            let s = _session
+            _session = nil
+            return s
+        }
+    }
+
+    private let sessionQueue = DispatchQueue(label: "com.willem.CamDial.previewSession", qos: .userInitiated)
     private var previewLayer: AVCaptureVideoPreviewLayer?
-    private var currentDeviceID: String?
+    private var desiredDevice: AVCaptureDevice?
+    private var desiredRunning: Bool = false
+    private var activeDeviceID: String?
+    private var activeToken: SessionToken?
     var onAspectRatioChange: ((CGFloat) -> Void)?
 
     public override init(frame frameRect: NSRect) {
@@ -52,23 +84,36 @@ public final class CameraPreviewNSView: NSView {
         layer?.backgroundColor = NSColor.black.cgColor
     }
 
+    deinit {
+        stopSession()
+    }
+
     public override func layout() {
         super.layout()
         previewLayer?.frame = bounds
     }
 
+    public override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        reconcileSession()
+    }
+
     public func updateSession(device: AVCaptureDevice?, running: Bool) {
-        guard running, let device = device else {
-            stopSession()
+        desiredDevice = device
+        desiredRunning = running
+        reconcileSession()
+    }
+
+    private func reconcileSession() {
+        let shouldRun = desiredRunning && window != nil
+        guard shouldRun, let device = desiredDevice else {
+            if activeDeviceID != nil || activeToken != nil {
+                stopSession()
+            }
             return
         }
 
-        if captureSession != nil && currentDeviceID == device.uniqueID {
-            if captureSession?.isRunning == false {
-                DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                    self?.captureSession?.startRunning()
-                }
-            }
+        if activeDeviceID == device.uniqueID, activeToken != nil {
             return
         }
 
@@ -77,10 +122,12 @@ public final class CameraPreviewNSView: NSView {
     }
 
     private func startSession(with device: AVCaptureDevice) {
-        currentDeviceID = device.uniqueID
+        let token = SessionToken()
+        activeToken = token
+        activeDeviceID = device.uniqueID
 
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard let self = self else { return }
+        sessionQueue.async { [weak self] in
+            guard !token.isCancelled else { return }
             let session = AVCaptureSession()
             session.sessionPreset = .high
 
@@ -90,7 +137,10 @@ public final class CameraPreviewNSView: NSView {
                     session.addInput(input)
                 }
 
-                DispatchQueue.main.async {
+                guard token.attach(session) else { return }
+
+                DispatchQueue.main.async { [weak self] in
+                    guard let self = self, !token.isCancelled else { return }
                     let layer = AVCaptureVideoPreviewLayer(session: session)
                     // Fit rather than fill: if the frame and format ever disagree, letterbox instead of cropping
                     layer.videoGravity = .resizeAspect
@@ -101,28 +151,51 @@ public final class CameraPreviewNSView: NSView {
                 }
 
                 session.startRunning()
-                self.captureSession = session
+
+                if token.isCancelled {
+                    session.stopRunning()
+                    return
+                }
 
                 let dims = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
                 if dims.width > 0, dims.height > 0 {
                     let ratio = CGFloat(dims.width) / CGFloat(dims.height)
-                    DispatchQueue.main.async { self.onAspectRatioChange?(ratio) }
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self = self, !token.isCancelled else { return }
+                        self.onAspectRatioChange?(ratio)
+                    }
                 }
             } catch {
                 // Device might be in exclusive use or restricted
+                DispatchQueue.main.async { [weak self] in
+                    guard let self = self, self.activeToken === token else { return }
+                    self.activeToken = nil
+                    self.activeDeviceID = nil
+                }
             }
         }
     }
 
     private func stopSession() {
-        if let session = captureSession {
-            DispatchQueue.global(qos: .userInitiated).async {
+        let oldToken = activeToken
+        activeToken = nil
+        activeDeviceID = nil
+
+        if Thread.isMainThread {
+            previewLayer?.removeFromSuperlayer()
+            previewLayer = nil
+        } else {
+            let layer = previewLayer
+            previewLayer = nil
+            DispatchQueue.main.async {
+                layer?.removeFromSuperlayer()
+            }
+        }
+
+        if let session = oldToken?.cancelAndTakeSession() {
+            sessionQueue.async {
                 session.stopRunning()
             }
         }
-        captureSession = nil
-        currentDeviceID = nil
-        previewLayer?.removeFromSuperlayer()
-        previewLayer = nil
     }
 }

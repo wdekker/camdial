@@ -61,7 +61,7 @@ public struct ControlSliderRow: View {
             // one tick mark per step, which renders as a dense dashed bar for UVC ranges.
             Slider(
                 value: Binding(
-                    get: { value },
+                    get: { min(max(value, range.lowerBound), range.upperBound) },
                     set: { newValue in
                         let snapped = snap(newValue)
                         if snapped != value { value = snapped }
@@ -85,7 +85,13 @@ public struct ControlSliderRow: View {
             .opacity(isCapable ? 1.0 : 0.4)
 
             if let auto = autoBinding {
-                AutoPill(isOn: auto)
+                AutoPill(isOn: Binding(
+                    get: { auto.wrappedValue },
+                    set: { newValue in
+                        isEditingValue = false
+                        auto.wrappedValue = newValue
+                    }
+                ))
             }
 
             EditableValueText(
@@ -104,6 +110,7 @@ public struct ControlSliderRow: View {
             )
 
             Button(action: {
+                isEditingValue = false
                 if isAutoActive {
                     autoBinding?.wrappedValue = false
                 }
@@ -150,9 +157,9 @@ struct EditableValueText: View {
         "\(Int(value).formatted(.number.grouping(.never)))\(unit.isEmpty ? "" : " " + unit)"
     }
 
-    /// Enough characters for the widest bound, e.g. 5 for 0...10000, 4 for -100...100.
-    private var maxLength: Int {
-        max(String(Int(range.lowerBound)).count, String(Int(range.upperBound)).count)
+    /// Enough digits for the widest bound magnitude, e.g. 5 for 0...10000, 3 for -100...100.
+    private var maxDigits: Int {
+        max(String(abs(Int(range.lowerBound))).count, String(abs(Int(range.upperBound))).count)
     }
 
     var body: some View {
@@ -233,11 +240,11 @@ struct EditableValueText: View {
     }
 
     /// Keeps only ASCII digits, plus a leading "-" when the control's range goes below zero,
-    /// capped to the length of the widest bound so the number can't overflow.
+    /// capped to the digit count of the widest bound so the number can't overflow.
     private func sanitized(_ text: String) -> String {
         let digits = text.filter { ("0"..."9").contains($0) }
         let sign = range.lowerBound < 0 && text.hasPrefix("-") ? "-" : ""
-        return sign + String(digits.prefix(maxLength))
+        return sign + String(digits.prefix(maxDigits))
     }
 }
 

@@ -6,7 +6,7 @@ Thank you for your interest in improving **CamDial**! We welcome bug reports, pu
 
 ## 1. Prerequisites
 
-- **Operating System**: macOS 12.0 (Monterey) or later (Apple Silicon or Intel).
+- **Operating System**: macOS 13.0 (Ventura) or later (Apple Silicon or Intel).
 - **Tools**: Xcode Command Line Tools (`xcode-select --install`).
 - **Hardware**: Any USB Video Class (UVC) compliant external webcam or monitor-integrated camera for hardware verification.
 
