@@ -88,7 +88,7 @@ Because macOS lacks native hardware sliders for external webcams, you are typica
 ## Download & Installation
 
 ### Option A: Download Pre-built Release
-1. Download **`CamDial-v0.1.0-beta.1.zip`** from [GitHub Releases](https://github.com/wdekker/camdial/releases).
+1. Download **`CamDial-v0.1.0-beta.2.zip`** from [GitHub Releases](https://github.com/wdekker/camdial/releases).
 2. Unzip and drag `CamDial.app` to your `/Applications` folder (or run it directly).
 3. **First-time launch (macOS Gatekeeper notice)**:
    Because CamDial is an open-source tool distributed outside the Mac App Store without Apple Developer ID notarization, macOS will quarantine the downloaded file and say *"CamDial is damaged and can't be opened"*.
